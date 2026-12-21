@@ -53,6 +53,7 @@ SENSOR_SCHEDULE = vol.Schema(
         vol.Required("type"): "sensor",
         vol.Required("condition_template"): str,
         vol.Optional("message_template"): TEXT,
+        vol.Optional("auto_reset"): cv.boolean,
     },
     extra=vol.PREVENT_EXTRA,
 )

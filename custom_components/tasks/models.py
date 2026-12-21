@@ -113,6 +113,7 @@ class ProblemTrigger:
     type: ClassVar[str] = "sensor"
     condition_template: str
     message_template: str | None = None
+    auto_reset: bool = False
 
     def signature(self) -> tuple[Any, ...]:
         """Return values that affect this trigger."""
@@ -124,6 +125,7 @@ class ProblemTrigger:
             "type": self.type,
             "condition_template": self.condition_template,
             "message_template": self.message_template,
+            **({"auto_reset": True} if self.auto_reset else {}),
         }
 
 TaskTrigger: TypeAlias = FixedSchedule | AfterCompletionSchedule | ProblemTrigger
@@ -139,7 +141,11 @@ def trigger_from_record(data: Mapping[str, Any]) -> TaskTrigger:
         if not condition_template:
             raise ValueError("problem_condition_required")
         message_template = str(data.get("message_template") or "").strip()
-        return ProblemTrigger(condition_template, message_template or None)
+        return ProblemTrigger(
+            condition_template,
+            message_template or None,
+            auto_reset=data.get("auto_reset") is True,
+        )
     try:
         unit = ScheduleUnit(data.get("unit"))
         interval = max(1, int(data.get("interval")))

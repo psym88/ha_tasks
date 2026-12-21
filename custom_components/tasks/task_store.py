@@ -547,6 +547,39 @@ class TasksStore:
             and parse_aware_datetime(task["due"]) <= now
         )
 
+    async def async_reset_problem_task(
+        self, task_id: str, condition_template: str
+    ) -> bool:
+        """Remove only the open incident for the still-current tracker."""
+        async with self._lock:
+            try:
+                current = self._find_task_in(self._data, task_id)
+            except ValueError:
+                return False
+            schedule = current["schedule"]
+            if (
+                not current.get("active", True)
+                or not current.get("due")
+                or schedule["type"] != "sensor"
+                or not schedule.get("auto_reset")
+                or schedule["condition_template"] != condition_template
+            ):
+                return False
+            data = deepcopy(self._data)
+            task = self._find_task_in(data, task_id)
+            # The trigger stamps its optional message and due time together.
+            for index in range(len(task["history"]) - 1, -1, -1):
+                entry = task["history"][index]
+                if (
+                    entry["type"] == "problem"
+                    and entry["occurred_at"] == task["due"]
+                ):
+                    del task["history"][index]
+                    break
+            task["due"] = None
+            await self._commit(data)
+            return True
+
     async def async_trigger_problem_task(
         self,
         task_id: str,

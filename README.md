@@ -10,6 +10,7 @@ Tasks adds recurring household tasks to Home Assistant. Tasks can be assigned, s
 - Fixed schedules with a local time, intervals after completion, and Home Assistant template problem triggers
 - Preview of the actual upcoming due dates and times calculated from each schedule
 - Task pausing from individual and bulk action menus
+- Right-click a task row to open its action menu when the three-dot button is visible.
 - Home Assistant user and label assignments, notes, history, and attachments
 - Optional NFC tag completion
 - Sidebar panel and configurable dashboard card
@@ -43,8 +44,10 @@ Administrators can open **Tasks** in the sidebar. Use **+ Add task** to create a
 
 The task table supports configurable columns, search, sorting, and filters for assignee, labels, notification targets, recurrence calculation, and rhythm.
 
-Task details show the status, planning, due date and time, assignee, labels,
-attachments, completion history, and notes in one dialog.
+Open a task to see its due date, assignee, description, and any active problem.
+Select **Details** for the schedule, NFC tag, and labels. Files and history
+appear when available. Select **Add note** to include a note when completing
+the task.
 
 | Light | Dark |
 | --- | --- |
@@ -100,6 +103,12 @@ templates:
 For a binary sensor, **Generate from entity** creates the condition
 automatically. Custom templates can evaluate text or numeric sensors and combine
 multiple entities.
+
+Enable **Reset automatically** to return a task to waiting as soon as the
+condition evaluates to `false`. This removes the current problem message from
+history without recording a completion. Earlier incidents and manual completions
+are preserved. The option is off by default. Template errors leave the task
+unchanged; your condition decides how to handle `unknown` and `unavailable`.
 
 | Light | Dark |
 | --- | --- |
@@ -254,7 +263,7 @@ badge:
 
 ## Home Assistant events
 
-Tasks fires `tasks_event` after every committed operation and when a task reaches its due time. Automations can filter its `resource_type` and `action` data. Resource types are `task` and `archive`. Task actions are `saved`, `updated`, `deleted`, `completed`, `bulk_mutated`, and `due`; archive imports use `imported`. A newly saved task has `created: true`.
+Tasks fires `tasks_event` after every committed operation and when a task reaches its due time. Automations can filter its `resource_type` and `action` data. Resource types are `task`, `archive`, and `runtime`. Task actions are `saved`, `updated`, `deleted`, `completed`, `bulk_mutated`, and `due`; archive imports use `imported`; the `runtime` resource reports `problem_warnings` when Tasks problem health warnings change. A newly saved task has `created: true`.
 
 To receive a notification when a task becomes due, create an automation, open **Edit in YAML**, and paste:
 

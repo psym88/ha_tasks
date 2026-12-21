@@ -265,6 +265,14 @@ class TaskManager:
         )
         return result
 
+    async def async_reset_problem_task(
+        self, task_id: str, condition_template: str
+    ) -> None:
+        """Withdraw a resolved incident without completing the task."""
+        if await self._store.async_reset_problem_task(task_id, condition_template):
+            dismiss_task_notification(self._hass, task_id)
+            self._changed("reset", "task", task_id)
+
     async def async_trigger_problem_task(
         self,
         task_id: str,

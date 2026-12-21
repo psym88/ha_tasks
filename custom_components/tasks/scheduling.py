@@ -55,7 +55,7 @@ class TaskEngine:
         self._cancel_listener: Callable[[], None] | None = None
         self._cancel_startup_audit: Callable[[], None] | None = None
         self._problem_trackers: dict[
-            str, tuple[str, Callable[[], None]]
+            str, tuple[tuple[str, bool], Callable[[], None]]
         ] = {}
 
     async def async_start(self) -> None:
@@ -165,24 +165,36 @@ class TaskEngine:
     def _sync_problem_trackers(self) -> None:
         """Add, retain, or remove the one tracker needed by each task."""
         desired = {
-            task["id"]: task["schedule"]["condition_template"]
+            task["id"]: (
+                task["schedule"]["condition_template"],
+                task["schedule"].get("auto_reset", False),
+            )
             for task in self._manager.tasks
             if self._is_active_problem_task(task)
         }
-        for task_id, (template, cancel) in tuple(
+        for task_id, (settings, cancel) in tuple(
             self._problem_trackers.items()
         ):
-            if desired.get(task_id) != template:
+            if desired.get(task_id) != settings:
                 cancel()
                 del self._problem_trackers[task_id]
-        for task_id, condition_template in desired.items():
+        for task_id, (condition_template, auto_reset) in desired.items():
             if task_id in self._problem_trackers:
                 continue
             condition = Template(condition_template, self._hass)
 
             @callback
-            def handle_update(event, updates, *, task_id=task_id) -> None:
+            def handle_update(
+                event, updates, *, task_id=task_id,
+                auto_reset=auto_reset, condition_template=condition_template,
+            ) -> None:
                 result = updates[0].result
+                if result is False and auto_reset:
+                    self._hass.async_create_task(
+                        self._manager.async_reset_problem_task(
+                            task_id, condition_template
+                        )
+                    )
                 if result is not True:
                     return
                 occurred_at = (
@@ -199,7 +211,7 @@ class TaskEngine:
                 strict=True,
             )
             self._problem_trackers[task_id] = (
-                condition_template,
+                (condition_template, auto_reset),
                 tracker.async_remove,
             )
             tracker.async_refresh()
